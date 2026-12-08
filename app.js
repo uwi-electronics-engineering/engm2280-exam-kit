@@ -161,7 +161,7 @@ function fmt(v) { return Math.abs(v) < 1e-9 ? '0' : (Math.abs(v) >= 100 || Numbe
 
 /* ---------- speech ---------- */
 const synth = window.speechSynthesis;
-let queue = [], speaking = false, paused = false;
+let queue = [], speaking = false, paused = false, curChunk = '', curU = null, speakId = 0, speakNext = null;
 function sayable(s) {
   return texSay(String(s))
     .replace(/\[\[|\]\](?!\])|\*\*/g, '')
@@ -203,20 +203,79 @@ function speak(text, label, onend) {
   if (cur.trim()) chunks.push(cur);
   queue = chunks; speaking = true; paused = false;
   $('#aText').textContent = 'Reading: ' + label; $('#audio').classList.add('on'); $('#aPause').textContent = 'Pause';
+  const sid = ++speakId;
   const next = () => {
-    if (!speaking) return;
+    if (!speaking || sid !== speakId) return;
     if (!queue.length) { speaking = false; $('#audio').classList.remove('on'); if (onend) onend(); return; }
-    const u = new SpeechSynthesisUtterance(queue.shift());
-    u.rate = parseFloat($('#aRate').value) || 1; u.lang = 'en-US';
-    u.onend = next; u.onerror = next;
+    curChunk = queue.shift(); const u = curU = new SpeechSynthesisUtterance(curChunk);
+    applyVoice(u);
+    u.onend = u.onerror = () => { if (u === curU) next(); };
     synth.speak(u);
   };
-  next();
+  speakNext = next; next();
 }
-function stopSpeech() { speaking = false; queue = []; if (synth) synth.cancel(); $('#audio').classList.remove('on'); }
+function stopSpeech() { speaking = false; queue = []; curU = null; if (synth) synth.cancel(); $('#audio').classList.remove('on'); }
 $('#aStop').onclick = () => { stopSpeech(); slideAuto = false; renderSlideCtl(); };
 $('#aPause').onclick = () => { if (!synth) return; if (paused) { synth.resume(); paused = false; $('#aPause').textContent = 'Pause'; } else { synth.pause(); paused = true; $('#aPause').textContent = 'Resume'; } };
 function flash(msg) { $('#aText').textContent = msg; $('#audio').classList.add('on'); setTimeout(() => { if (!speaking) $('#audio').classList.remove('on'); }, 2500); }
+
+/* ---------- voice settings ---------- */
+const VS = Object.assign({ voice: '', pitch: 1, rate: 1 }, store.get('voice', {}));
+let VOICES = [];
+function voiceList() {
+  if (!synth) return [];
+  const all = synth.getVoices();
+  const en = all.filter(v => /^en/i.test(v.lang)), rest = all.filter(v => !/^en/i.test(v.lang));
+  const rank = v => (/natural|neural|online|premium|enhanced|google/i.test(v.name) ? 0 : 1);
+  en.sort((a, b) => rank(a) - rank(b) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+  rest.sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+  return [en, rest];
+}
+const ACCENT = { 'en-US': 'American', 'en-GB': 'British', 'en-AU': 'Australian', 'en-IE': 'Irish', 'en-IN': 'Indian', 'en-ZA': 'South African', 'en-CA': 'Canadian', 'en-NZ': 'New Zealand', 'en-JM': 'Jamaican', 'en-SG': 'Singaporean', 'en-NG': 'Nigerian', 'en-KE': 'Kenyan', 'en-PH': 'Filipino' };
+function vLabel(v) { const l = v.lang.replace('_', '-'); const acc = ACCENT[l] || ACCENT[Object.keys(ACCENT).find(k => k.toLowerCase() === l.toLowerCase())]; return v.name.replace(/^Microsoft |^Google /, '') + ' (' + (acc ? acc + ' accent' : l) + ')'; }
+function findVoice() { return VOICES.find(v => v.voiceURI === VS.voice) || null; }
+function applyVoice(u) {
+  const v = findVoice();
+  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+  u.rate = VS.rate || 1; u.pitch = VS.pitch || 1;
+}
+function fillVoices() {
+  const [en, rest] = voiceList(); VOICES = en.concat(rest);
+  const sel = $('#vSel'); if (!sel) return;
+  if (!VOICES.length) { sel.innerHTML = '<option value="">Browser default (no other voices found)</option>'; $('#vQuick').innerHTML = ''; return; }
+  const opt = v => '<option value="' + esc(v.voiceURI) + '">' + esc(vLabel(v)) + '</option>';
+  sel.innerHTML = '<option value="">Browser default</option>' + (en.length ? '<optgroup label="English voices">' + en.map(opt).join('') + '</optgroup>' : '') + (rest.length ? '<optgroup label="Other languages (will read with an accent)">' + rest.map(opt).join('') + '</optgroup>' : '');
+  sel.value = findVoice() ? VS.voice : '';
+  // quick picks: one voice per English accent, up to 6
+  const seen = new Set(), picks = [];
+  for (const v of en) { const k = v.lang.toLowerCase(); if (!seen.has(k)) { seen.add(k); picks.push(v); } if (picks.length >= 6) break; }
+  $('#vQuick').innerHTML = picks.length > 1 ? picks.map(v => '<button class="btn sm' + (v.voiceURI === VS.voice ? ' on' : '') + '" data-vq="' + esc(v.voiceURI) + '">' + esc(ACCENT[v.lang.replace('_', '-')] || v.lang) + '</button>').join('') : '';
+}
+function saveVoice(restart) {
+  store.set('voice', VS);
+  $('#vPitchV').textContent = VS.pitch < 0.95 ? 'deeper' : VS.pitch > 1.05 ? 'higher' : 'normal';
+  $('#vPitch').value = VS.pitch; $('#vRate').value = String(VS.rate); $('#aRate').value = String(VS.rate);
+  $('#vSel').value = findVoice() ? VS.voice : '';
+  for (const b of document.querySelectorAll('#vQuick [data-vq]')) b.classList.toggle('on', b.dataset.vq === VS.voice);
+  if (restart && speaking && synth) { // re-read the current sentence in the new voice
+    queue.unshift(curChunk); curU = null; if (paused) { synth.resume(); paused = false; $('#aPause').textContent = 'Pause'; } synth.cancel(); const nx = speakNext; setTimeout(() => nx && nx(), 80);
+  }
+}
+function testVoice() { speak('Hello! This is how your study notes will sound. The probability of passing goes up every time you practise.', 'Voice test'); }
+function openVoice(show) { const p = $('#vPanel'); p.hidden = show === undefined ? !p.hidden : !show; if (!p.hidden) { fillVoices(); saveVoice(false); $('#vSel').focus(); } }
+if (synth) { fillVoices(); synth.onvoiceschanged = fillVoices; setTimeout(fillVoices, 600); }
+$('#vFab').onclick = () => openVoice(); $('#aVoice').onclick = () => openVoice(true); $('#vClose').onclick = () => openVoice(false);
+$('#vSel').onchange = e => { VS.voice = e.target.value; saveVoice(true); };
+$('#vQuick').onclick = e => { const b = e.target.closest('[data-vq]'); if (b) { VS.voice = b.dataset.vq; saveVoice(true); } };
+$('#vPitch').oninput = e => { VS.pitch = +e.target.value; saveVoice(false); };
+$('#vPitch').onchange = () => saveVoice(true);
+$('#vRate').onchange = e => { VS.rate = +e.target.value; saveVoice(true); };
+$('#aRate').onchange = e => { VS.rate = +e.target.value; saveVoice(true); };
+$('#vTest').onclick = testVoice;
+$('#vReset').onclick = () => { VS.voice = ''; VS.pitch = 1; VS.rate = 1; saveVoice(true); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#vPanel').hidden) openVoice(false); });
+document.addEventListener('click', e => { const p = $('#vPanel'); if (!p.hidden && !p.contains(e.target) && !e.target.closest('#vFab,#aVoice')) openVoice(false); });
+saveVoice(false);
 const SPK = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/></svg>';
 
 document.addEventListener('click', e => {

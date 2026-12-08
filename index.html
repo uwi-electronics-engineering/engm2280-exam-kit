@@ -305,13 +305,36 @@ textarea{width:100%;min-height:90px;font:15px "JetBrains Mono";padding:10px;bord
 </main>
 
 <style>
+.vfab{position:fixed;right:16px;bottom:16px;z-index:39;display:flex;align-items:center;gap:6px;background:#000;color:var(--ink);border:1.5px solid var(--cy);border-radius:999px;min-height:42px;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.vfab:hover{background:var(--cy);color:#111}
+.audio.on~.vfab{display:none}
+.vpanel{position:fixed;right:16px;bottom:72px;z-index:45;width:min(360px,calc(100vw - 32px));max-height:calc(100vh - 100px);overflow:auto;background:#0d0b0a;border:1.5px solid var(--cy);border-radius:16px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:10px}
+.vhead{display:flex;justify-content:space-between;align-items:center}.vhead b{color:var(--cy);font-size:17px}
+.vx{background:transparent;border:0;color:var(--ink);font-size:24px;cursor:pointer;line-height:1;min-width:36px;min-height:36px}
+.vpanel label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--mut)}
+.vpanel label small{color:var(--cy)}
+.vpanel select{background:#000;color:var(--ink);border:1px solid #3a3150;border-radius:10px;min-height:40px;padding:6px 10px;font:inherit;font-size:14px}
+.vpanel input[type=range]{accent-color:var(--cy)}
+.vquick{display:flex;flex-wrap:wrap;gap:6px}.vquick button{font-size:13px}
+.vquick button.on{background:var(--cy);color:#111;border-color:var(--cy)}
+.vrow{display:flex;gap:8px;flex-wrap:wrap}.vnote{margin:0;font-size:12.5px;color:var(--mut);line-height:1.45}
 .audio{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:40;background:#000;color:var(--ink);border:1.5px solid var(--cy);border-radius:999px;padding:6px 8px 6px 18px;display:none;align-items:center;gap:8px;max-width:calc(100vw - 24px);box-shadow:0 6px 24px rgba(0,0,0,.5)}
 .audio.on{display:flex}
 .audio span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;max-width:46vw}
 .audio button,.audio select{background:transparent;color:var(--ink);border:1px solid rgba(127,127,127,.5);border-radius:999px;min-height:38px;padding:4px 12px;font-size:14px}
 footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 </style>
-<div class="audio" id="audio" role="region" aria-label="Audio player"><span id="aText">Reading</span><button id="aPause">Pause</button><button id="aStop">Stop</button><select id="aRate" aria-label="Speed"><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option></select></div>
+<div class="audio" id="audio" role="region" aria-label="Audio player"><span id="aText">Reading</span><button id="aPause">Pause</button><button id="aStop">Stop</button><select id="aRate" aria-label="Speed"><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option></select><button id="aVoice" aria-haspopup="dialog" aria-controls="vPanel">Voice</button></div>
+<button class="vfab" id="vFab" aria-haspopup="dialog" aria-controls="vPanel" title="Choose the reading voice"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/></svg><span>Voice</span></button>
+<div class="vpanel" id="vPanel" role="dialog" aria-label="Voice settings" hidden>
+ <div class="vhead"><b>Reading voice</b><button class="vx" id="vClose" aria-label="Close">×</button></div>
+ <label>Voice<select id="vSel"></select></label>
+ <div class="vquick" id="vQuick"></div>
+ <label><span>Pitch: <small id="vPitchV">normal</small></span><input type="range" id="vPitch" min="0.6" max="1.4" step="0.05" value="1"></label>
+ <label>Speed<select id="vRate"><option value="0.85">0.85× (slower)</option><option value="1">1× (normal)</option><option value="1.15">1.15×</option><option value="1.3">1.3× (faster)</option></select></label>
+ <div class="vrow"><button class="btn sm pri" id="vTest">Test this voice</button><button class="btn sm" id="vReset">Reset</button></div>
+ <p class="vnote">The voices come from your own device and browser, so the list is different on a phone, a laptop, Chrome or Safari. Your choice is saved for next time.</p>
+</div>
 
 <footer class="band"><div class="wrap row" style="gap:16px;align-items:center"><img src="logo.png" alt="" width="48" height="48" style="border-radius:50%"><div>Property of the Electronics Subcommittee, Electronics Engineering, UWI Mona. Prepared for ENGM2280 by Christina Stewart (Electronics Rep.). Built from the course lecture notes (Chapters 1–8), the exercise sets, problem papers, in-semester and past examination papers. Audio uses your device's built-in voice. <b style="color:var(--ver)">Good luck on the exam!</b></div></div></footer>
 
