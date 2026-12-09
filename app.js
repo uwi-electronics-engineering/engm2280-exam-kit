@@ -76,14 +76,25 @@ function B(blocks) {
     if (b.out != null) return '<div class="out">' + esc(b.out) + '</div>';
     if (b.l) return '<ul>' + b.l.map(x => '<li>' + md(x) + '</li>').join('') + '</ul>';
     if (b.ol) return '<ol>' + b.ol.map(x => '<li>' + md(x) + '</li>').join('') + '</ol>';
+    if (b.tb && b.nohead) return '<div class="scroll"><table class="nohead"><tbody>' + b.tb.map(r => '<tr>' + r.map(x => '<td>' + md(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
     if (b.tb) { const [hd, ...rs] = b.tb; return '<div class="scroll"><table class="' + (b.stack ? 'stack' : '') + '"><thead><tr>' + hd.map(x => '<th>' + md(x) + '</th>').join('') + '</tr></thead><tbody>' + rs.map(r => '<tr>' + r.map(x => '<td>' + md(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'; }
     if (b.n != null) return '<div class="note ' + (b.k || '') + '">' + (b.t ? '<b class="t">' + esc(b.t) + '</b>' : '') + B(b.n) + '</div>';
+    if (b.lqs) return lqBlock(b);
     if (b.tree) return treeSvg(b.tree);
     if (b.fc) return fc(typeof b.fc === 'string' ? window.FCS[b.fc] : b.fc);
     return '';
   }).join('');
 }
 
+
+/* ---------- lecture-slide questions ---------- */
+const LQS = [];
+function lqBlock(b) {
+  const chs = [...new Set(b.lqs.map(x => x.ch))].map(c => c === 9 ? 'Chapter 8 (Hypothesis testing)' : 'Chapter ' + (c === 4 ? '4a' : c === 5 ? '4b' : c === 6 ? '5' : c === 7 ? '6' : c === 8 ? '7' : c)).join(', ');
+  return '<div class="lqwrap"><h3 class="lqtitle">Questions from the lecture slides</h3><p class="lqintro">Every example and worked exercise from the lecture slides (' + esc(chs) + ') for this topic. Try each one yourself first, then open the worked solution.</p>' +
+    b.lqs.map(x => { const i = LQS.push(x) - 1; return '<div class="lq"><div class="lqh"><b>' + md(x.n) + '</b><button class="btn sm" data-lqsay="' + i + '" aria-label="Listen to this question and its solution">' + SPK + 'Listen</button></div>' + B(x.q) + '<details class="lqs"><summary>Show the worked solution</summary><div class="lqsb">' + B(x.s) + '</div></details></div>'; }).join('') + '</div>';
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-lqsay]'); if (!b) return; const x = LQS[+b.dataset.lqsay]; if (x) speak(x.n + '. ' + blocksText(x.q) + ' Worked solution. ' + blocksText(x.s), x.n); });
 /* ---------- maths to words ---------- */
 const GREEK = { alpha: 'alpha', beta: 'beta', gamma: 'gamma', delta: 'delta', Delta: 'capital delta', epsilon: 'epsilon', varepsilon: 'epsilon', zeta: 'zeta', eta: 'eta', theta: 'theta', lambda: 'lambda', mu: 'mu', xi: 'xi', pi: 'pi', Pi: 'capital pi', rho: 'rho', sigma: 'sigma', Sigma: 'capital sigma', tau: 'tau', phi: 'phi', varphi: 'phi', Phi: 'capital phi', psi: 'psi', omega: 'omega', Omega: 'capital omega', infty: 'infinity' };
 function tex2words(t) {
@@ -188,6 +199,7 @@ function blocksText(blocks) {
     if (b.n != null) return (b.t ? b.t + '. ' : '') + blocksText(b.n);
     if (b.c != null) return b.say || 'There is a code example on screen.' + (b.out ? ' Its output is shown underneath.' : '');
     if (b.tb) return b.say || 'A table is shown on screen.';
+    if (b.lqs) return 'The lecture-slide questions for this topic are listed at the end, each with its own listen button.';
     if (b.tree) return 'A tree diagram is shown on screen.';
     if (b.fc) return 'A flowchart is shown on screen.';
     return '';

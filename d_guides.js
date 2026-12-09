@@ -94,7 +94,7 @@ window.GUIDES = (() => { const R = String.raw; const A = 'Describing data', B = 
   R`Arrange $r$ of $n$ distinct objects in order. 3-letter codes, no repetition: $^{26}P_3=26\times25\times24$. All $n$ in a line: $n!$.`,
   { h: R`Combinations: order does not matter` },
   { m: R`{}^nC_r=\binom nr=\frac{n!}{r!(n-r)!}\qquad\text{and}\qquad{}^nP_r=r!\binom nr` },
-  R`Choosing a committee, a hand of cards, a sample. 3 from 5 applicants: $\binom53=10$. The relation $^nP_r=r!\,^nC_r$ solved In-Semester 2025 Q7: $r!=\frac{3024}{126}=24$, so $r=4$, $n=9$.`,
+  R`Choosing a committee, a hand of cards, a sample. 3 from 5 applicants: $\binom53=10$. The relation $^nP_r=r!\cdot{}^nC_r$ solved In-Semester 2025 Q7: $r!=\frac{3024}{126}=24$, so $r=4$, $n=9$.`,
   R`**Mixed groups:** exactly 2 civil from 6 and 1 electrical from 4: $\binom62\binom41=60$. **"At least"**: add the cases, or subtract the unwanted ones from the total.`,
   { h: R`Repeated objects` },
   R`$n$ objects with groups of identical ones: $\frac{n!}{n_1!\,n_2!\cdots}$. Letters of STATISTICS: $\frac{10!}{3!\,3!\,2!}$ (S×3, T×3, I×2).`,
